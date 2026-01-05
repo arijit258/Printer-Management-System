@@ -1,0 +1,20 @@
+{% extends "logs/base.html" %}
+
+{% block title %}Healthcheck{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-3">System Health</h1>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <p><strong>Status:</strong> {{ health.status }}</p>
+        <p><strong>Last Run:</strong> {{ health.last_run }}</p>
+        <p><strong>Last Success:</strong> {{ health.last_success }}</p>
+        <p><strong>Last Error:</strong> {{ health.last_error|default:"-" }}</p>
+        <p><strong>Total Runs:</strong> {{ health.total_runs }}</p>
+        <p><strong>Total Successful Runs:</strong> {{ health.total_success }}</p>
+        <p><strong>Last Log Time:</strong> {{ health.last_log_time }}</p>
+        <p><strong>Total Jobs in DB:</strong> {{ health.total_jobs }}</p>
+    </div>
+</div>
+{% endblock %}

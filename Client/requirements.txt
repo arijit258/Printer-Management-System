@@ -1,0 +1,15 @@
+pywin32
+django
+numpy
+pandas
+seaborn
+matplotlib
+plotly
+mysqlclient
+pymysql
+apscheduler
+requests
+reportlab
+matplotlib
+mysql-connector-python
+openpyxl

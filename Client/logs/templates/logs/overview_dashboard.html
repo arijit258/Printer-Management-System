@@ -1,0 +1,224 @@
+{% extends "logs/base.html" %}
+
+{% block title %}Dashboard — Printer Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Printer Management Dashboard</h1>
+
+    <!-- Filter: Quick ranges + custom date range -->
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-auto">
+            <label class="form-label mb-1">Server</label>
+            <select name="server" class="form-select form-select-sm">
+                <option value="">All Servers</option>
+                {% for s in servers %}
+                <option value="{{ s.id }}"
+                        {% if selected_server|default:"" == s.id|stringformat:"s" %}selected{% endif %}>
+                    {{ s.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">Range</label>
+            <select name="range" class="form-select form-select-sm">
+                <option value="all" {% if range_key == "all" %}selected{% endif %}>All Time</option>
+                <option value="today" {% if range_key == "today" %}selected{% endif %}>Today</option>
+                <option value="this_month" {% if range_key == "this_month" %}selected{% endif %}>This Month</option>
+                <option value="date_range" {% if range_key == "date_range" %}selected{% endif %}>Date Range</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">Start</label>
+            <input type="date" name="start" value="{{ request.GET.start }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">End</label>
+            <input type="date" name="end" value="{{ request.GET.end }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        </div>
+    </form>
+</div>
+<div class="mt-2 mb-3">
+    <small class="text-muted">
+        Showing data for: <strong>{{ range_label }}</strong>
+    </small>
+</div>
+
+<!-- KPI cards (clickable) -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <a href="{% url 'jobs_list' %}?{{ request.GET.urlencode }}" class="text-decoration-none">
+            <div class="card text-bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Jobs</h5>
+                    <p class="card-text display-6">{{ total_jobs }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'jobs_list' %}?{{ request.GET.urlencode }}" class="text-decoration-none">
+            <div class="card text-bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Pages</h5>
+                    <p class="card-text display-6">{{ total_pages }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'user_analytics' %}?{{ request.GET.urlencode }}" class="text-decoration-none">
+            <div class="card text-bg-info mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Unique Users</h5>
+                    <p class="card-text display-6">{{ total_users }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'printer_analytics' %}?{{ request.GET.urlencode }}" class="text-decoration-none">
+            <div class="card text-bg-warning mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Printers</h5>
+                    <p class="card-text display-6">{{ total_printers }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+<div class="mb-3">
+    <a class="btn btn-sm btn-outline-success me-2"
+       href="{% url 'export_users_summary_csv' %}?{{ request.GET.urlencode }}">
+        Export User Distribution (CSV)
+    </a>
+    <a class="btn btn-sm btn-outline-success me-2"
+       href="{% url 'export_printers_summary_csv' %}?{{ request.GET.urlencode }}">
+        Export Printer Distribution (CSV)
+    </a>
+    <a class="btn btn-sm btn-outline-success me-2"
+       href="{% url 'export_jobs_csv' %}?{{ request.GET.urlencode }}">
+        Export All Jobs (CSV)
+    </a>
+    <a class="btn btn-sm btn-outline-primary"
+       href="{% url 'export_datewise_usage_csv' %}?{{ request.GET.urlencode }}">
+        Export Datewise Usage (CSV)
+    </a>
+</div>
+
+<!-- Charts row: user-wise pie + printer-wise bar -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Pages by User (Top 10)</div>
+            <div class="card-body">
+                <canvas id="userPieChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Pages by Printer (Top 10)</div>
+            <div class="card-body">
+                <canvas id="printerBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trend line chart -->
+<div class="card mb-4">
+    <div class="card-header">Pages Over Time (Daily)</div>
+    <div class="card-body">
+        <canvas id="trendLineChart"></canvas>
+    </div>
+</div>
+
+<p class="mt-2">
+    <a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'user_analytics' %}?{{ request.GET.urlencode }}">
+        Full User Analytics
+    </a>
+    <a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'printer_analytics' %}?{{ request.GET.urlencode }}">
+        Full Printer Analytics
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'trends_view' %}?{{ request.GET.urlencode }}">
+        Advanced Trends
+    </a>
+</p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function() {
+        const userLabels = JSON.parse('{{ user_labels_json|escapejs }}');
+        const userPages = JSON.parse('{{ user_pages_json|escapejs }}');
+        const printerLabels = JSON.parse('{{ printer_labels_json|escapejs }}');
+        const printerPages = JSON.parse('{{ printer_pages_json|escapejs }}');
+        const trendLabels = JSON.parse('{{ trend_labels_json|escapejs }}');
+        const trendPages = JSON.parse('{{ trend_pages_json|escapejs }}');
+
+        // User-wise pie chart
+        const userCtx = document.getElementById('userPieChart').getContext('2d');
+        new Chart(userCtx, {
+            type: 'pie',
+            data: {
+                labels: userLabels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: userPages
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+
+        // Printer-wise bar chart
+        const printerCtx = document.getElementById('printerBarChart').getContext('2d');
+        new Chart(printerCtx, {
+            type: 'bar',
+            data: {
+                labels: printerLabels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: printerPages
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { autoSkip: false, maxRotation: 60 } },
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+
+        // Trend line chart
+        const trendCtx = document.getElementById('trendLineChart').getContext('2d');
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: trendLabels,
+                datasets: [{
+                    label: 'Pages Printed per Day',
+                    data: trendPages,
+                    tension: 0.25
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'top' } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    })();
+</script>
+{% endblock %}

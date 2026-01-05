@@ -1,0 +1,143 @@
+{% extends "logs/base.html" %}
+
+{% block title %}Printer Analytics — Printer Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Printer Analytics</h1>
+
+    <!-- Date filter -->
+    <form method="get" class="d-flex">
+        <select name="range" class="form-select form-select-sm me-2" onchange="this.form.submit()">
+            <option value="all" {% if range_key == "all" %}selected{% endif %}>All Time</option>
+            <option value="today" {% if range_key == "today" %}selected{% endif %}>Today</option>
+            <option value="this_month" {% if range_key == "this_month" %}selected{% endif %}>This Month</option>
+        </select>
+        <noscript><button class="btn btn-sm btn-primary" type="submit">Apply</button></noscript>
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Pages Printed per Printer (Bar Chart)</div>
+            <div class="card-body">
+                <canvas id="printerBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Pages Printed per Printer (Pie Chart)</div>
+            <div class="card-body">
+                <canvas id="printerPieChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">Printer-wise Detailed Stats</div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Printer</th>
+                        <th>Total Jobs</th>
+                        <th>Total Pages</th>
+                        <th>Total Size (Bytes)</th>
+                        <th>Incident</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in stats %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'printer_detail' row.printer %}?range={{ range_key }}">
+                                {{ row.printer|default:"(Unknown)" }}
+                            </a>
+                        </td>
+
+                        <td>{{ row.total_jobs }}</td>
+                        <td>{{ row.total_pages|default:0 }}</td>
+                        <td>{{ row.total_size|default:0 }}</td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-danger"
+                                href="{% url 'incident_refresh' row.printer %}?days=7">
+                                Incident Report
+                            </a>
+                        </td>
+
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted">No data for this range.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<p class="mt-3">
+    <a href="{% url 'overview_dashboard' %}?range={{ range_key }}" class="btn btn-outline-secondary">
+        Back to Dashboard
+    </a>
+</p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function() {
+        const labels = JSON.parse('{{ chart_labels|escapejs }}');
+        const pages = JSON.parse('{{ chart_pages|escapejs }}');
+
+        const barCtx = document.getElementById('printerBarChart').getContext('2d');
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: pages,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: false }
+                },
+                scales: {
+                    x: {
+                        ticks: { autoSkip: false, maxRotation: 60, minRotation: 0 }
+                    },
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        const pieCtx = document.getElementById('printerPieChart').getContext('2d');
+        new Chart(pieCtx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: pages,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    })();
+</script>
+{% endblock %}

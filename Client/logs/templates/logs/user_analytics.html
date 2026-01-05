@@ -1,0 +1,162 @@
+{% extends "logs/base.html" %}
+
+{% block title %}User Analytics — Printer Management{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">User Analytics</h1>
+
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-auto">
+            <label class="form-label mb-1">Quick Range</label>
+            <select name="range" class="form-select form-select-sm">
+                <option value="all" {% if range_key == "all" %}selected{% endif %}>All Time</option>
+                <option value="today" {% if range_key == "today" %}selected{% endif %}>Today</option>
+                <option value="this_month" {% if range_key == "this_month" %}selected{% endif %}>This Month</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">Start Date</label>
+            <input type="date" name="start" value="{{ request.GET.start }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">End Date</label>
+            <input type="date" name="end" value="{{ request.GET.end }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        </div>
+    </form>
+</div>
+<div class="mb-3">
+    <a class="btn btn-sm btn-outline-success"
+       href="{% url 'export_users_summary_csv' %}?{{ request.GET.urlencode }}">
+        Export All Users (Summary CSV)
+    </a>
+</div>
+
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Pages Printed per User (Bar Chart)</div>
+            <div class="card-body">
+                <canvas id="userBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Pages Printed per User (Pie Chart)</div>
+            <div class="card-body">
+                <canvas id="userPieChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">User-wise Detailed Stats</div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>User</th>
+                        <th>Total Jobs</th>
+                        <th>Total Pages</th>
+                        <th>Total Size (Bytes)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in stats %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'user_detail' row.user %}?range={{ range_key }}">
+                                {{ row.user|default:"(Unknown)" }}
+                            </a>
+                            <br>
+                            <a class="small text-success"
+                            href="{% url 'export_user_csv' row.user %}?range={{ range_key }}">
+                            Export CSV
+                            </a>
+                        </td>
+
+                        </td>
+
+                        <td>{{ row.total_jobs }}</td>
+                        <td>{{ row.total_pages|default:0 }}</td>
+                        <td>{{ row.total_size|default:0 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted">No data for this range.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<p class="mt-3">
+    <a href="{% url 'overview_dashboard' %}?range={{ range_key }}" class="btn btn-outline-secondary">
+        Back to Dashboard
+    </a>
+</p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function() {
+        const labels = JSON.parse('{{ chart_labels|escapejs }}');
+        const pages = JSON.parse('{{ chart_pages|escapejs }}');
+
+        const barCtx = document.getElementById('userBarChart').getContext('2d');
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: pages,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: false }
+                },
+                scales: {
+                    x: {
+                        ticks: { autoSkip: false, maxRotation: 60, minRotation: 0 }
+                    },
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        const pieCtx = document.getElementById('userPieChart').getContext('2d');
+        new Chart(pieCtx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: pages,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    })();
+</script>
+{% endblock %}

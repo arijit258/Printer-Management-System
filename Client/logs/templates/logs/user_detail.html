@@ -1,0 +1,78 @@
+{% extends "logs/base.html" %}
+
+{% block title %}User Detail — {{ username }}{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-4">User Details: {{ username }}</h1>
+
+<form method="get" class="row g-3 mb-4">
+    <div class="col-auto">
+        <label class="form-label">Start Date</label>
+        <input type="date" name="start" value="{{ request.GET.start }}" class="form-control">
+    </div>
+    <div class="col-auto">
+        <label class="form-label">End Date</label>
+        <input type="date" name="end" value="{{ request.GET.end }}" class="form-control">
+    </div>
+    <div class="col-auto align-self-end">
+        <button class="btn btn-primary">Apply</button>
+    </div>
+</form>
+<div class="mb-3">
+    <a class="btn btn-sm btn-outline-success"
+       href="{% url 'export_user_csv' username %}?{{ request.GET.urlencode }}">
+        Export User Jobs (CSV)
+    </a>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered table-striped table-hover">
+    <thead class="table-light">
+        <tr>
+            <th>Date</th>
+            <th>Document</th>
+            <th>Printer</th>
+            <th>Pages</th>
+            <th>Size (Bytes)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for job in page_obj %}
+        <tr>
+            <td>{{ job.time_created }}</td>
+            <td>{{ job.document }}</td>
+            <td>{{ job.printer }}</td>
+            <td>{{ job.pages }}</td>
+            <td>{{ job.size_bytes }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center">No records found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<!-- Pagination -->
+<nav class="mt-3">
+    <ul class="pagination">
+        {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&{{ request.GET.urlencode }}">Previous</a></li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+        {% endif %}
+
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+
+        {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&{{ request.GET.urlencode }}">Next</a></li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Next</span></li>
+        {% endif %}
+    </ul>
+</nav>
+
+<p class="mt-3">
+    <a href="{% url 'user_analytics' %}?range={{ range_key }}" class="btn btn-secondary">Back</a>
+</p>
+
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "logs/base.html" %}
+{% block title %}User AD Addition — Printer Management{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">User AD Addition</h1>
+
+{% if messages %}
+  {% for m in messages %}
+    <div class="alert alert-{{ m.tags }}">{{ m }}</div>
+  {% endfor %}
+{% endif %}
+
+<div class="row g-3">
+
+  <!-- Add User -->
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Add / Update User</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'ad_user_create' %}" class="row g-2">
+          {% csrf_token %}
+          <div class="col-6">{{ form.name }}</div>
+          <div class="col-6">{{ form.user }}</div>
+          <div class="col-12">
+            <button class="btn btn-primary btn-sm" type="submit">Save</button>
+          </div>
+        </form>
+        <small class="text-muted d-block mt-2">
+          Uploading Excel will also update existing users by matching <b>user</b>.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Excel -->
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Upload Excel (Name, user)</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'ad_user_upload_excel' %}" enctype="multipart/form-data" class="row g-2">
+          {% csrf_token %}
+          <div class="col-12">{{ upload_form.file }}</div>
+          <div class="col-12">
+            <button class="btn btn-success btn-sm" type="submit">Upload & Import</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Search -->
+<div class="card mt-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label mb-1">Search (Name/User)</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Type name or username...">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'ad_user_list' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card mt-3">
+  <div class="card-header">Users</div>
+  <div class="card-body table-responsive">
+    <table class="table table-sm table-striped align-middle">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>User</th>
+          <th style="width:220px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in page_obj %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ u.name }}</td>
+          <td>{{ u.user }}</td>
+          <td>
+            <!-- Quick inline update -->
+            <form method="post" action="{% url 'ad_user_update' u.id %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="name" value="{{ u.name }}">
+              <input type="hidden" name="user" value="{{ u.user }}">
+              <button class="btn btn-sm btn-outline-secondary" type="submit" disabled>Edit (next)</button>
+            </form>
+
+            <form method="post" action="{% url 'ad_user_delete' u.id %}" class="d-inline"
+                  onsubmit="return confirm('Delete this user?');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-muted">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <!-- Pagination -->
+    <nav>
+      <ul class="pagination">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?q={{ q }}&page={{ page_obj.previous_page_number }}">Previous</a>
+          </li>
+        {% endif %}
+
+        <li class="page-item active">
+          <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        </li>
+
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?q={{ q }}&page={{ page_obj.next_page_number }}">Next</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+
+  </div>
+</div>
+
+{% endblock %}

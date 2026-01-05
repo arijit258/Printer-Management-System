@@ -1,0 +1,251 @@
+{% extends "logs/base.html" %}
+{% block title %}Incident Dashboard — {{ printer_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Incident Dashboard: {{ printer_name }}</h1>
+    <div class="text-muted small">
+      Window: {{ window_start|date:"Y-m-d H:i" }} → {{ window_end|date:"Y-m-d H:i" }}
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'incident_refresh' printer_name %}">Refresh Logs</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'incident_report_pdf' printer_name %}">Download PDF</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'printer_analytics' %}">Back</a>
+  </div>
+</div>
+
+{% if is_flagged %}
+<div class="alert alert-danger py-2">
+  🔔 <b>Auto-Flag:</b> Success Rate is <b>{{ success_rate }}%</b> (Threshold: {{ low_success_threshold }}%).
+  Immediate review recommended.
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-body">
+        <div class="text-muted small">Incidents (7d)</div>
+        <div class="h4 mb-0">{{ total_incidents }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-body">
+        <div class="text-muted small">Jobs (7d)</div>
+        <div class="h4 mb-0">{{ job_count }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-body">
+        <div class="text-muted small">Success Rate</div>
+        <div class="h4 mb-0">
+          {% if success_rate >= 98 %}
+            <span class="badge bg-success">{{ success_rate }}%</span>
+          {% elif success_rate >= 95 %}
+            <span class="badge bg-warning text-dark">{{ success_rate }}%</span>
+          {% else %}
+            <span class="badge bg-danger">{{ success_rate }}%</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-body">
+        <div class="text-muted small">Next Failure Probability (72h)</div>
+        <div class="h4 mb-0">{{ next_failure_prob }}</div>
+        <div class="text-muted small">Severity: <b>{{ severity }}</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Incident Distribution (Top EventIDs)</div>
+      <div class="card-body">
+        <canvas id="distChart" height="150"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Daily Incident Trend</div>
+      <div class="card-body">
+        <canvas id="trendChart" height="150"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Top Incident Types (from RCA)</div>
+      <div class="card-body d-flex justify-content-center">
+        <div style="max-width:260px;">
+          <canvas id="typeChart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Summarized Logs</div>
+      <div class="card-body">
+        <div class="mb-2">
+          <b>Unique Event Types:</b> {{ unique_event_types }}<br/>
+          <b>Last Incident:</b> {% if last_event_time %}{{ last_event_time|date:"Y-m-d H:i:s" }}{% else %}-{% endif %}
+        </div>
+
+        <div class="mb-2">
+          <b>Top Drivers (7d):</b>
+          <ul class="mb-0">
+            {% for d in top_drivers %}
+              <li class="small">{{ d.driver }} — {{ d.cnt }}</li>
+            {% empty %}
+              <li class="small text-muted">No driver data</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header">Last 10 Incident Events (Raw Summary)</div>
+  <div class="card-body table-responsive">
+    <table class="table table-sm table-striped align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Time</th>
+          <th>EventID</th>
+          <th>Driver</th>
+          <th>JobId</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in last10 %}
+        <tr>
+          <td>{{ e.time_created|date:"Y-m-d H:i:s" }}</td>
+          <td>{{ e.event_id }}</td>
+          <td>{{ e.driver|default:"-" }}</td>
+          <td>{{ e.job_id|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-muted text-center">No incident logs in this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header">RCA Summaries</div>
+  <div class="card-body">
+    {% if rcas %}
+      {% for r in rcas %}
+        <div class="mb-3 p-3 border rounded">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <span class="badge
+                {% if r.severity == 'critical' %}bg-danger
+                {% elif r.severity == 'high' %}bg-warning text-dark
+                {% elif r.severity == 'medium' %}bg-info text-dark
+                {% else %}bg-secondary{% endif %}
+              ">
+                {{ r.severity|upper }}
+              </span>
+              <b class="ms-2">{{ r.incident_type }}</b>
+            </div>
+            <div class="small">
+              Confidence: <b>{{ r.confidence }}</b> |
+              Success: <b>{{ r.success_rate }}%</b> |
+              Next Fail: <b>{{ r.next_failure_probability }}</b>
+            </div>
+          </div>
+
+          <div class="mt-2"><b>Root cause:</b> {{ r.root_cause }}</div>
+
+          <div class="mt-2"><b>Evidence:</b>
+            <ul class="mb-1">
+              {% for e in r.evidence %}
+                <li class="small">{{ e.type }}: {{ e.value }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          <div class="mt-2"><b>Recommended actions:</b>
+            <ul class="mb-0">
+              {% for a in r.recommended_actions %}
+                <li class="small">{{ a }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          <div class="mt-2">
+            <b>Actionable Recommendation:</b>
+            <span class="small">{{ r.actionable_recommendation }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="text-muted mb-0">No RCA found yet. Click “Refresh Logs”.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const distLabels = JSON.parse('{{ dist_labels_json|escapejs }}');
+  const distCounts = JSON.parse('{{ dist_counts_json|escapejs }}');
+  const trendLabels = JSON.parse('{{ trend_labels_json|escapejs }}');
+  const trendCounts = JSON.parse('{{ trend_counts_json|escapejs }}');
+
+  const typeLabels = JSON.parse('{{ type_labels_json|escapejs }}');
+  const typeCounts = JSON.parse('{{ type_counts_json|escapejs }}');
+
+  new Chart(document.getElementById("distChart"), {
+    type: "bar",
+    data: { labels: distLabels, datasets: [{ label: "Count", data: distCounts }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  new Chart(document.getElementById("trendChart"), {
+    type: "line",
+    data: { labels: trendLabels, datasets: [{ label: "Incidents", data: trendCounts }] },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+  });
+
+  // compact pie
+  new Chart(document.getElementById("typeChart"), {
+    type: "pie",
+    data: { labels: typeLabels, datasets: [{ data: typeCounts, radius: "80%" }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } }
+    }
+  });
+
+})();
+</script>
+{% endblock %}

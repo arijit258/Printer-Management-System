@@ -1,0 +1,145 @@
+{% extends "logs/base.html" %}
+
+{% block title %}Trends — Printer Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Printing Trends</h1>
+
+    <form method="get" class="row g-2">
+        <div class="col-auto">
+            <label class="form-label mb-1">Group</label>
+            <select name="group" class="form-select form-select-sm">
+                <option value="daily" {% if group == "daily" %}selected{% endif %}>Daily</option>
+                <option value="monthly" {% if group == "monthly" %}selected{% endif %}>Monthly</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">User</label>
+            <select name="user" class="form-select form-select-sm">
+                <option value="">(All Users)</option>
+                {% for u in users %}
+                <option value="{{ u }}" {% if selected_user == u %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">Start</label>
+            <input type="date" name="start" value="{{ request.GET.start }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-1">End</label>
+            <input type="date" name="end" value="{{ request.GET.end }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto align-self-end">
+            <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        </div>
+    </form>
+</div>
+
+<div class="mb-3">
+    <a class="btn btn-sm btn-outline-success"
+       href="{% url 'export_trends_csv' %}?{{ request.GET.urlencode }}">
+        Download Trends CSV
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        Pages Printed Over Time
+        {% if selected_user %}
+            (User: {{ selected_user }})
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <canvas id="pagesTrend"></canvas>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        Jobs Count Over Time
+        {% if selected_user %}
+            (User: {{ selected_user }})
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <canvas id="jobsTrend"></canvas>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        Pages by Printer (Current Filter{% if selected_user %}, User: {{ selected_user }}{% endif %})
+    </div>
+    <div class="card-body">
+        <canvas id="printerBar"></canvas>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function() {
+        const labels = JSON.parse('{{ chart_labels|escapejs }}');
+        const pages = JSON.parse('{{ chart_pages|escapejs }}');
+        const jobs = JSON.parse('{{ chart_jobs|escapejs }}');
+        const printerLabels = JSON.parse('{{ printer_labels|escapejs }}');
+        const printerPages = JSON.parse('{{ printer_pages|escapejs }}');
+
+        const pagesCtx = document.getElementById('pagesTrend').getContext('2d');
+        new Chart(pagesCtx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: pages,
+                    tension: 0.25
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'top' } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        const jobsCtx = document.getElementById('jobsTrend').getContext('2d');
+        new Chart(jobsCtx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Number of Jobs',
+                    data: jobs,
+                    tension: 0.25
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'top' } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        const printerCtx = document.getElementById('printerBar').getContext('2d');
+        new Chart(printerCtx, {
+            type: 'bar',
+            data: {
+                labels: printerLabels,
+                datasets: [{
+                    label: 'Pages Printed',
+                    data: printerPages,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'top' } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    })();
+</script>
+{% endblock %}

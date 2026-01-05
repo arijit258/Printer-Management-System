@@ -1,0 +1,109 @@
+{% extends "logs/base.html" %}
+
+{% block title %}Report Generation — Printer Management{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Report Generation</h1>
+<p class="text-muted">
+    Generate professionally formatted PDF reports for higher management.
+</p>
+
+{% if no_data %}
+<div class="alert alert-warning">
+    No print jobs were found in the selected date range. Please try again.
+</div>
+{% endif %}
+
+<!-- ========================================= -->
+<!-- SECTION 1: OVERALL USAGE REPORT -->
+<!-- ========================================= -->
+<h4 class="mt-4 mb-3 text-primary">Overall Usage Report</h4>
+<p class="text-muted mb-2">
+    Select date range and number of top users to generate the full system report.
+</p>
+
+<div class="card mb-5">
+    <div class="card-body">
+        <form method="post" action="" class="row g-3">
+            {% csrf_token %}
+
+            <div class="col-md-4">
+                {{ form.start_date.label_tag }}
+                {{ form.start_date }}
+                {% if form.start_date.errors %}
+                    <div class="text-danger small">{{ form.start_date.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="col-md-4">
+                {{ form.end_date.label_tag }}
+                {{ form.end_date }}
+                {% if form.end_date.errors %}
+                    <div class="text-danger small">{{ form.end_date.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="col-md-4">
+                {{ form.top_n.label_tag }}
+                {{ form.top_n }}
+                {% if form.top_n.errors %}
+                    <div class="text-danger small">{{ form.top_n.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 mt-3">
+                <button type="submit" class="btn btn-primary">
+                    Export Overall Usage Report (PDF)
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- ========================================= -->
+<!-- SECTION 2: USER-WISE REPORT -->
+<!-- ========================================= -->
+<h4 class="mt-4 mb-3 text-success">User-wise Report</h4>
+<p class="text-muted mb-2">
+    Generate a detailed report for a specific user including KPIs, printer distribution,
+    and daily printing trends.
+</p>
+
+<div class="card mb-5">
+    <div class="card-body">
+        <h4 class="mt-4 text-success">User-wise Report</h4>
+        <form method="post" action="{% url 'user_usage_report' %}" class="row g-3">
+            {% csrf_token %}
+            <div class="col-md-4">
+                {{ user_form.user.label_tag }}
+                {{ user_form.user }}
+            </div>
+
+            <div class="col-md-4">
+                {{ user_form.start_date.label_tag }}
+                {{ user_form.start_date }}
+            </div>
+
+            <div class="col-md-4">
+                {{ user_form.end_date.label_tag }}
+                {{ user_form.end_date }}
+            </div>
+
+            <div class="col-12 mt-3">
+                <button type="submit" class="btn btn-success">
+                    Export User-wise PDF
+                </button>
+            </div>
+        </form>
+
+    </div>
+</div>
+
+
+<!-- BACK BUTTON -->
+<a href="{% url 'overview_dashboard' %}" class="btn btn-outline-secondary">
+    Back to Dashboard
+</a>
+
+{% endblock %}
